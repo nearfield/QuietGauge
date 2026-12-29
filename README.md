@@ -2,6 +2,10 @@
 
 A small macOS menu bar monitor for CPU, GPU and memory usage, built with SwiftUI and AppKit.
 
+<p align="center">
+  <img src="docs/quietgauge.png" width="316" height="232" alt="QuietGauge on macOS showing CPU, GPU, memory usage and memory pressure">
+</p>
+
 The three bars show CPU, GPU and memory usage from left to right. Hover for percentages or click to see memory pressure, open Activity Monitor, or change **Open at Login** under **More**.
 
 ## Build and run
