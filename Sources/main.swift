@@ -111,8 +111,171 @@ enum Pressure: Int {
 final class Model: ObservableObject {
     @Published var values: [Double?] = [nil,nil,nil]
     @Published var pressure = Pressure.unknown
-    @Published var login = false
+    @Published var showingAbout = false
     @Published var failure = false
+}
+
+// A menu bar panel must accept the first click, even when
+// another app is active. Keep the menu independent of the live SwiftUI rows.
+class FooterButton: NSButton {
+    override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsets() }
+    var performClickAction: () -> Void = {}
+    @objc func runAction() { performClickAction() }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    static let diameter: CGFloat = 32
+    var hint = ""
+    private var hoverArea: NSTrackingArea?
+    private var hovered = false {
+        didSet {
+            guard oldValue != hovered else { return }
+            toolTip = hovered ? hint : nil
+            needsDisplay = true
+        }
+    }
+
+    // The same disk governs drawing, hover, tooltip and mouse targeting.
+    private var disk: NSBezierPath { NSBezierPath(ovalIn: bounds) }
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard disk.contains(convert(point, from: superview)) else { return nil }
+        return super.hitTest(point)
+    }
+
+    func trackPoint(_ point: NSPoint) {
+        hovered = disk.contains(point)
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let hoverArea { removeTrackingArea(hoverArea) }
+        let area = NSTrackingArea(rect: .zero, options: [.activeAlways, .mouseEnteredAndExited, .mouseMoved, .inVisibleRect],
+                                  owner: self, userInfo: nil)
+        addTrackingArea(area)
+        hoverArea = area
+        syncHover()
+    }
+
+    func syncHover() {
+        guard let window else { hovered = false; return }
+        trackPoint(convert(window.mouseLocationOutsideOfEventStream, from: nil))
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        super.mouseEntered(with: event)
+        trackPoint(convert(event.locationInWindow, from: nil))
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        super.mouseMoved(with: event)
+        trackPoint(convert(event.locationInWindow, from: nil))
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        hovered = false
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let alpha: CGFloat = isHighlighted ? 0.19 : (hovered ? 0.115 : 0.045)
+        NSColor.labelColor.withAlphaComponent(alpha).setFill()
+        disk.fill()
+        super.draw(dirtyRect)
+    }
+}
+
+final class MoreButton: FooterButton {
+    var changeLogin: (Bool) -> Void = { _ in }
+
+    @objc func showOptions() {
+        // Finish tracking the button before entering the menu's tracking loop.
+        DispatchQueue.main.async { [weak self] in self?.presentMenu() }
+    }
+
+    private func presentMenu() {
+        guard let panel = window as? StatusPanel, panel.isVisible else { return }
+        let options = NSMenu()
+        let login = options.addItem(withTitle: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
+        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        login.target = self
+        options.addItem(.separator())
+        let quit = options.addItem(withTitle: "Quit QuietGauge", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        quit.target = NSApp
+        highlight(true)
+        defer { highlight(false); syncHover() }
+        let anchor = NSPoint(x: bounds.maxX - options.size.width, y: isFlipped ? bounds.maxY + 2 : bounds.minY - 2)
+        options.popUp(positioning: nil, at: anchor, in: self)
+    }
+
+    @objc private func toggleLogin() {
+        changeLogin(SMAppService.mainApp.status != .enabled)
+    }
+}
+
+struct FooterControl: NSViewRepresentable {
+    enum Action {
+        case monitor(() -> Void)
+        case more((Bool) -> Void)
+    }
+    let action: Action
+
+    func makeNSView(context: Context) -> FooterButton {
+        let button: FooterButton
+        let label: String
+        let symbol: String
+        switch action {
+        case .monitor:
+            button = FooterButton()
+            label = "Open Activity Monitor"
+            symbol = "waveform.path.ecg.rectangle"
+            button.action = #selector(FooterButton.runAction)
+        case .more:
+            button = MoreButton()
+            label = "More"
+            symbol = "ellipsis"
+            button.action = #selector(MoreButton.showOptions)
+            button.setAccessibilityRole(.menuButton)
+        }
+        button.title = ""
+        button.isBordered = false
+        button.contentTintColor = .labelColor
+        button.imagePosition = .imageOnly
+        button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)?
+            .withSymbolConfiguration(.init(pointSize: 15, weight: .medium))
+        button.hint = label
+        button.setAccessibilityLabel(label)
+        button.target = button
+        button.sendAction(on: .leftMouseUp)
+        return button
+    }
+
+    func updateNSView(_ button: FooterButton, context: Context) {
+        switch action {
+        case .monitor(let open): button.performClickAction = open
+        case .more(let change): (button as? MoreButton)?.changeLogin = change
+        }
+    }
+}
+
+struct AboutView: View {
+    private let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
+    var body: some View {
+        VStack(alignment: .center, spacing: 0) {
+            Image(nsImage: NSApplication.shared.applicationIconImage)
+                .resizable().scaledToFit().frame(width: 60, height: 60)
+                .accessibilityHidden(true)
+            Text("QuietGauge").font(.system(size: 19, weight: .bold))
+                .padding(.top, 3)
+            Text("Version \(version)").font(.system(size: 12))
+                .foregroundStyle(.secondary).padding(.top, 2)
+            Link("More Info…", destination: URL(string: "https://github.com/nearfield/QuietGauge")!)
+                .buttonStyle(.bordered).controlSize(.small)
+                .help("Open QuietGauge on GitHub")
+                .padding(.top, 12)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        // Balance the outer top inset and the icon's transparent margin.
+        .offset(y: -10)
+    }
 }
 
 struct Panel: View {
@@ -125,60 +288,64 @@ struct Panel: View {
             if on { try SMAppService.mainApp.register() }
             else { try SMAppService.mainApp.unregister() }
         } catch { model.failure = true }
-        model.login = SMAppService.mainApp.status == .enabled
-        if on != model.login { model.failure = true }
+        if on != (SMAppService.mainApp.status == .enabled) { model.failure = true }
     }
     func openMonitor() {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.ActivityMonitor") else { return }
-        NSApp.windows.compactMap { $0 as? StatusPanel }.forEach { $0.orderOut(nil) }
         NSWorkspace.shared.open(url)
     }
     var body: some View {
-        VStack(spacing: 14) {
-            ForEach(0..<3, id: \.self) { i in
-                let value = model.values[i]
-                VStack(spacing: 6) {
-                    HStack(spacing: 6) {
-                        Text(names[i])
-                        if i == 2, let value {
-                            let total = Double(ProcessInfo.processInfo.physicalMemory) / 1073741824
-                            Text(String(format: "%.1f of %.0f GB", value*total, total))
-                                .font(.system(size: 11)).foregroundStyle(.secondary).monospacedDigit()
-                        }
-                        Spacer()
-                        Text(percent(value)).monospacedDigit().fontWeight(.medium)
-                    }.accessibilityElement(children: .combine)
-                    GeometryReader { geo in
-                        Capsule().fill(.primary.opacity(contrast == .increased ? 0.25 : 0.12))
-                            .overlay(alignment: .leading) {
-                                Capsule().fill(.primary.opacity(contrast == .increased ? 1 : 0.72))
-                                    .frame(width: geo.size.width * (value ?? 0))
+        VStack(spacing: 0) {
+            VStack(spacing: 0) {
+                ForEach(0..<3, id: \.self) { i in
+                    let value = model.values[i]
+                    VStack(spacing: 6) {
+                        HStack(spacing: 6) {
+                            Text(names[i])
+                            if i == 2, let value {
+                                let total = Double(ProcessInfo.processInfo.physicalMemory) / 1073741824
+                                Text(String(format: "%.1f of %.0f GB", value*total, total))
+                                    .font(.system(size: 11)).foregroundStyle(.secondary).monospacedDigit()
                             }
-                    }.frame(height: 4).accessibilityHidden(true)
-                    if i == 2 {
-                        HStack {
-                            Text("Memory Pressure").foregroundStyle(.secondary)
                             Spacer()
-                            Text(model.pressure.label).foregroundStyle(model.pressure.color)
-                        }.font(.system(size: 11)).accessibilityElement(children: .combine)
-                    }
+                            Text(percent(value)).monospacedDigit().fontWeight(.medium)
+                        }.accessibilityElement(children: .combine)
+                        GeometryReader { geo in
+                            Capsule().fill(.primary.opacity(contrast == .increased ? 0.25 : 0.12))
+                                .overlay(alignment: .leading) {
+                                    Capsule().fill(.primary.opacity(contrast == .increased ? 1 : 0.72))
+                                        .frame(width: geo.size.width * (value ?? 0))
+                                }
+                        }.frame(height: 4).accessibilityHidden(true)
+                        if i == 2 {
+                            HStack {
+                                Text("Memory Pressure").foregroundStyle(.secondary)
+                                Spacer()
+                                Text(model.pressure.label).foregroundStyle(model.pressure.color)
+                            }.font(.system(size: 11)).accessibilityElement(children: .combine)
+                        }
+                    }.padding(.bottom, 14)
                 }
             }
-            Divider()
-            HStack {
-                Button("Open Activity Monitor", action: openMonitor)
-                    .buttonStyle(.plain).font(.system(size: 12))
-                Spacer()
-                Menu {
-                    Toggle("Open at Login", isOn: Binding(get: { model.login }, set: changeLogin))
-                    Divider()
-                    Button("Quit QuietGauge") { NSApp.terminate(nil) }.keyboardShortcut("q")
-                } label: {
-                    Image(systemName: "ellipsis.circle").font(.system(size: 15)).frame(width: 22,height: 22)
-                }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                    .accessibilityLabel("More").help("More")
+            .opacity(model.showingAbout ? 0 : 1)
+            .accessibilityHidden(model.showingAbout)
+            .overlay {
+                if model.showingAbout { AboutView() }
             }
-        }.font(.body).padding(.horizontal,16).padding(.vertical,14).frame(width:276)
+            Divider()
+            HStack(spacing: 8) {
+                Button("QuietGauge") { model.showingAbout.toggle() }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(model.showingAbout ? .primary : .secondary)
+                    .help(model.showingAbout ? "Show Usage" : "About QuietGauge")
+                Spacer()
+                FooterControl(action: .monitor(openMonitor))
+                    .frame(width: FooterButton.diameter, height: FooterButton.diameter)
+                FooterControl(action: .more(changeLogin))
+                    .frame(width: FooterButton.diameter, height: FooterButton.diameter)
+            }.frame(height: 52)
+        }.font(.body).padding(.horizontal,16).padding(.top,14).frame(width:276)
         .alert("Check Login Items", isPresented: $model.failure) {
             Button("Open System Settings") { SMAppService.openSystemSettingsLoginItems() }
             Button("Cancel",role:.cancel) {}
@@ -203,7 +370,23 @@ struct Bubble: Shape {
 
 final class StatusPanel: NSPanel {
     weak var statusButton: NSStatusBarButton?
+    private var outsideClick: Any?
+
+    // Opening a menu, browser or Activity Monitor can move keyboard focus.
+    // Dismiss only on an actual outside click, not on that focus change.
+    func showPanel() {
+        makeKeyAndOrderFront(nil)
+        guard outsideClick == nil else { return }
+        outsideClick = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
+            self?.orderOut(nil)
+        }
+    }
+
     override func orderOut(_ sender: Any?) {
+        if let outsideClick {
+            NSEvent.removeMonitor(outsideClick)
+            self.outsideClick = nil
+        }
         statusButton?.highlight(false)
         super.orderOut(sender)
     }
@@ -219,10 +402,7 @@ final class StatusPanel: NSPanel {
     var contentLayout = NSRect.zero
     override var canBecomeKey: Bool { true }
     override func cancelOperation(_ sender: Any?) { orderOut(nil) }
-    override func resignKey() {
-        super.resignKey()
-        orderOut(nil)
-    }
+
 }
 
 @MainActor final class Delegate: NSObject, NSApplicationDelegate {
@@ -232,11 +412,13 @@ final class StatusPanel: NSPanel {
     var timer: Timer?
     lazy var item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     lazy var panel: StatusPanel = {
-        let p = StatusPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+        let p = StatusPanel(contentRect: .zero, styleMask: [.borderless],
                             backing: .buffered, defer: false)
         p.backgroundColor = .clear
         p.isOpaque = false
         p.hasShadow = false
+        p.hidesOnDeactivate = false
+        p.acceptsMouseMovedEvents = true
         p.level = .popUpMenu
         p.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         p.isMovable = false
@@ -289,7 +471,7 @@ final class StatusPanel: NSPanel {
             return
         }
         guard let button = item.button, let bar = button.window, let screen = bar.screen else { return }
-        model.login = SMAppService.mainApp.status == .enabled
+        model.showingAbout = false
         model.failure = false
         let icon = bar.convertToScreen(button.convert(button.bounds, to: nil))
         let visible = screen.visibleFrame
@@ -318,7 +500,8 @@ final class StatusPanel: NSPanel {
         panel.contentLayout = NSRect(x: inset, y: host.view.isFlipped ? 0 : inset + 4,
                                      width: width, height: size.height - inset - 4)
         panel.statusButton = button
-        panel.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        panel.showPanel()
         button.highlight(true)
     }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>QuietGauge</title>
+  <defs>
+    <linearGradient id="sky" x1="15%" y1="0%" x2="78%" y2="100%">
+      <stop stop-color="#63e4ff"/><stop offset=".38" stop-color="#1389ff"/>
+      <stop offset=".77" stop-color="#304ae5"/><stop offset="1" stop-color="#2723aa"/>
+    </linearGradient>
+    <linearGradient id="light" x1="0%" y1="0%" x2="24%" y2="100%">
+      <stop stop-color="#ffffff" stop-opacity=".86"/><stop offset=".45" stop-color="#ffffff" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#c0edff" stop-opacity=".46"/>
+    </linearGradient>
+    <linearGradient id="well" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop stop-color="#021673" stop-opacity=".42"/><stop offset="1" stop-color="#041070" stop-opacity=".16"/>
+    </linearGradient>
+    <linearGradient id="porcelain" x1="20%" y1="0%" x2="75%" y2="100%">
+      <stop stop-color="#ffffff"/><stop offset=".58" stop-color="#f2fcff"/><stop offset="1" stop-color="#bcdcff"/>
+    </linearGradient>
+    <path id="tile" d="M390 100H634 C736 100 787 100 842 137 C860 149 875 164 887 182 C924 237 924 288 924 390 V634 C924 736 924 787 887 842 C875 860 860 875 842 887 C787 924 736 924 634 924 H390 C288 924 237 924 182 887 C164 875 149 860 137 842 C100 787 100 736 100 634 V390 C100 288 100 237 137 182 C149 164 164 149 182 137 C237 100 288 100 390 100Z"/>
+    <clipPath id="edge"><use href="#tile"/></clipPath>
+  </defs>
+  <use href="#tile" fill="url(#sky)"/>
+  <g clip-path="url(#edge)">
+    <path d="M60 782 C330 785 624 594 952 235 V980 H60Z" fill="#93edff" opacity=".16"/>
+    <path d="M60 788 C390 748 735 610 970 520 V985 H60Z" fill="#141181" opacity=".22"/>
+  </g>
+  <use href="#tile" fill="none" stroke="url(#light)" stroke-width="3"/>
+  <g fill="url(#well)" stroke="url(#light)" stroke-width="4">
+    <rect x="244" y="246" width="136" height="532" rx="68"/>
+    <rect x="444" y="246" width="136" height="532" rx="68"/>
+    <rect x="644" y="246" width="136" height="532" rx="68"/>
+  </g>
+  <g fill="#0b154d" opacity=".23" transform="translate(0 10)">
+    <rect x="244" y="562" width="136" height="216" rx="68"/>
+    <rect x="444" y="322" width="136" height="456" rx="68"/>
+    <rect x="644" y="444" width="136" height="334" rx="68"/>
+  </g>
+  <g fill="url(#porcelain)" stroke="url(#light)" stroke-width="4">
+    <rect x="244" y="562" width="136" height="216" rx="68"/>
+    <rect x="444" y="322" width="136" height="456" rx="68"/>
+    <rect x="644" y="444" width="136" height="334" rx="68"/>
+  </g>
+</svg>

@@ -3,20 +3,22 @@
 QuietGauge puts three live gauges in the macOS menu bar. From left to right, they show CPU, GPU and memory usage.
 
 <p align="center">
-  <img src="docs/quietgauge-hero.png" width="436" height="300" alt="QuietGauge 1.0.4 preview on macOS Tahoe showing the three menu bar gauges, memory pressure and footer controls">
+  <img src="docs/quietgauge-hero.png" width="436" height="300" alt="QuietGauge 1.0.4 on macOS Tahoe showing the three menu bar gauges, memory pressure and footer controls">
 </p>
 
 Hover over the menu bar icon for percentages. Click it to see the readings, used and total memory, and the current memory pressure.
 
-## Panel controls
+[Download QuietGauge 1.0.4](https://github.com/nearfield/QuietGauge/releases/download/v1.0.4/QuietGauge-1.0.4-arm64.zip) for Apple silicon running macOS 26 or later. [Release notes and checksum](https://github.com/nearfield/QuietGauge/releases/tag/v1.0.4)
 
-The screenshot shows the **1.0.4 preview**. The [1.0.0 release](https://github.com/nearfield/QuietGauge/releases/tag/v1.0.0) has an earlier layout with **Open at Login** and **Quit** directly in the footer.
+The app is ad hoc signed and has not been notarized by Apple. If macOS blocks the download, you can [build from source](#build-and-run).
+
+## Panel controls
 
 - **QuietGauge** switches between the live gauges and app information. **More Info…** opens this repository.
 - **Activity Monitor** opens the macOS app so you can check which processes are using resources.
 - **More (…)** contains **Open at Login** and **Quit QuietGauge**. Hover over either round button to see its tooltip.
 
-The preview panel stays open when you use its controls, even when another app takes focus. Click outside the panel, click the menu bar icon again, or press Escape while the panel has focus to dismiss it.
+The panel stays open when you use its controls, even when another app takes focus. Click outside the panel, click the menu bar icon again, or press Escape while the panel has focus to dismiss it.
 
 ## Build and run
 
