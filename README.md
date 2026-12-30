@@ -36,9 +36,15 @@ For regular use, quit the app and move it to Applications before enabling **Open
 ## How it works
 
 - Samples every three seconds while the display is awake. The glass background is separate from the live readings.
-- Computes CPU usage from changes in host CPU ticks. Reads GPU utilization from the I/O Registry when the driver reports it.
+- Computes CPU usage from changes in host CPU ticks. Reads GPU utilization from the I/O Registry. If the driver omits the overall figure, uses the higher of renderer and tiler utilization.
 - Estimates memory use from internal, wired and compressed memory, excluding purgeable pages. Memory pressure is a separate system reading.
 - Missing values appear as a dash or **Unavailable**. GPU and pressure reporting can vary by hardware and macOS version.
 - Uses SwiftUI and AppKit for the interface. Monitoring runs locally without a network connection or third-party packages.
 
 To print a single sample in Terminal, run `build/QuietGauge.app/Contents/MacOS/QuietGauge --check`.
+
+Run `./test.sh` to test the calculations behind the readings.
+
+## License
+
+[MIT](LICENSE)

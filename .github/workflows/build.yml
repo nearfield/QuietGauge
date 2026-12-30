@@ -1,0 +1,15 @@
+name: Build
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./test.sh
+      - run: ./build.sh
+      - run: build/QuietGauge.app/Contents/MacOS/QuietGauge --check

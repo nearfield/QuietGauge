@@ -1,66 +1,6 @@
 import AppKit
 import SwiftUI
-import IOKit
 import ServiceManagement
-
-func percent(_ value: Double?) -> String {
-    guard let value else { return "—" }
-    return "\(Int((100 * value).rounded()))%"
-}
-
-final class Reader {
-    private var previous: [UInt32]?
-    private var gpu: io_service_t = 0
-    private let host = mach_host_self()
-    deinit {
-        if gpu != 0 { IOObjectRelease(gpu) }
-        mach_port_deallocate(mach_task_self_, host)
-    }
-    func processor() -> Double? {
-        var info = host_cpu_load_info()
-        var n = mach_msg_type_number_t(MemoryLayout.size(ofValue: info) / 4)
-        let result = withUnsafeMutablePointer(to: &info) { p in
-            p.withMemoryRebound(to: integer_t.self, capacity: Int(n)) {
-                host_statistics(host, HOST_CPU_LOAD_INFO, $0, &n)
-            }
-        }
-        guard result == KERN_SUCCESS else { return nil }
-        let t = info.cpu_ticks
-        let now = [t.0,t.1,t.2,t.3]
-        defer { previous = now }
-        guard let previous else { return nil }
-        let delta = zip(now, previous).map { Double($0 &- $1) }
-        let total = delta.reduce(0,+)
-        return total > 0 ? 1 - delta[Int(CPU_STATE_IDLE)] / total : nil
-    }
-    func graphics() -> Double? {
-        if gpu == 0 {
-            gpu = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOAccelerator"))
-        }
-        guard gpu != 0 else { return nil }
-        guard let stats = IORegistryEntryCreateCFProperty(gpu, "PerformanceStatistics" as CFString, nil, 0)?.takeRetainedValue() as? NSDictionary,
-              let number = stats["Device Utilization %"] as? NSNumber else {
-            IOObjectRelease(gpu)
-            gpu = 0
-            return nil
-        }
-        return min(1,max(0,number.doubleValue / 100))
-    }
-    func memory() -> Double? {
-        var vm = vm_statistics64()
-        var n = mach_msg_type_number_t(MemoryLayout.size(ofValue: vm) / 4)
-        let result = withUnsafeMutablePointer(to: &vm) { p in
-            p.withMemoryRebound(to: integer_t.self, capacity: Int(n)) {
-                host_statistics64(host, HOST_VM_INFO64, $0, &n)
-            }
-        }
-        guard result == KERN_SUCCESS else { return nil }
-        let pages = Double(vm.internal_page_count) - Double(vm.purgeable_count)
-            + Double(vm.wire_count) + Double(vm.compressor_page_count)
-        return min(1,max(0,pages * Double(vm_kernel_page_size) / Double(ProcessInfo.processInfo.physicalMemory)))
-    }
-    func sample() -> [Double?] { [processor(), graphics(), memory()] }
-}
 
 func glyph(_ levels: [Int]) -> NSImage {
     let img = NSImage(size: NSSize(width: 20, height: 18), flipped: false) { _ in
@@ -83,22 +23,8 @@ func glyph(_ levels: [Int]) -> NSImage {
     img.isTemplate = true
     return img
 }
-enum Pressure: Int {
-    case unknown = 0, normal = 1, warning = 2, critical = 4
-    static func read() -> Pressure {
-        var level: Int32 = 0
-        var size = MemoryLayout.size(ofValue: level)
-        guard sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &size, nil, 0) == 0 else { return .unknown }
-        return Pressure(rawValue: Int(level)) ?? .unknown
-    }
-    var label: String {
-        switch self {
-        case .normal: "Normal"
-        case .warning: "Warning"
-        case .critical: "Critical"
-        case .unknown: "Unavailable"
-        }
-    }
+
+extension Pressure {
     var color: Color {
         switch self {
         case .warning: .orange
@@ -456,7 +382,7 @@ final class StatusPanel: NSPanel {
         model.values = values
         let pressure = Pressure.read()
         if model.pressure != pressure { model.pressure = pressure }
-        let levels = values.map { v in v.map { Int(($0 * 32).rounded()) } ?? -1 }
+        let levels = values.map(gaugeLevel)
         if levels != last {
             item.button?.image = glyph(levels)
             last = levels
