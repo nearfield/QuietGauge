@@ -8,7 +8,7 @@ QuietGauge puts three live gauges in the macOS menu bar. From left to right, the
 
 Hover over the menu bar icon for percentages. Click it to see the readings, used and total memory, and the current memory pressure.
 
-[Download QuietGauge 1.0.4](https://github.com/nearfield/QuietGauge/releases/download/v1.0.4/QuietGauge-1.0.4-arm64.zip) for Apple silicon running macOS 26 or later. [Release notes and checksum](https://github.com/nearfield/QuietGauge/releases/tag/v1.0.4)
+[Download QuietGauge 1.0.5](https://github.com/nearfield/QuietGauge/releases/download/v1.0.5/QuietGauge-1.0.5-arm64.zip) for Apple silicon running macOS 26 or later. [Release notes and checksum](https://github.com/nearfield/QuietGauge/releases/tag/v1.0.5)
 
 The app is ad hoc signed and has not been notarized by Apple. If macOS blocks the download, you can [build from source](#build-and-run).
 
